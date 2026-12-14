@@ -1,0 +1,9 @@
+.env
+venv/
+__pycache__/
+data/
+output/
+subscribers.json
+subscribers.tmp
+.DS_Store
+Proje_Aciklamasi.docx

@@ -1,13 +1,17 @@
 """Arayüz: kullanıcı 4 haber kaynağı seçer, agent bülteni hazırlar, bülten ekranda gösterilir ve e-postayla gönderilir.
 Kullanıcı ayrıca her sabah 08:00'de otomatik bülten almak için abone olabilir (gönderimi daily.py yapar).
+Site bir erişim koduyla korunur: kod .env'de (bulutta Streamlit secrets'ta) ACCESS_CODE olarak tanımlanır.
 
     streamlit run app.py
 """
 
+import hmac
+import os
 import re
 
 import streamlit as st
 import streamlit.components.v1 as components
+from dotenv import load_dotenv
 
 import subscribers
 from agent import run
@@ -19,6 +23,23 @@ EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 st.set_page_config(page_title="Daily News Briefing", page_icon="📰", layout="centered")
 st.title("📰 Daily News Briefing")
+
+# Erişim kodu: doğru kod girilene kadar sayfanın geri kalanı gösterilmez.
+load_dotenv()
+ACCESS_CODE = os.getenv("ACCESS_CODE", "")
+if not ACCESS_CODE:
+    st.error("ACCESS_CODE is not set (in .env, or in Streamlit secrets on the cloud).")
+    st.stop()
+if not st.session_state.get("authorized"):
+    with st.form("access"):
+        code = st.text_input("Access code", type="password")
+        if st.form_submit_button("Enter"):
+            if hmac.compare_digest(code.encode(), ACCESS_CODE.encode()):
+                st.session_state.authorized = True
+                st.rerun()
+            st.error("Wrong access code.")
+    st.stop()
+
 st.write(f"Choose {N_SOURCES} news sources. An AI agent reads today's articles from them and writes a short "
          "briefing that compares how each source reports the main events.")
 

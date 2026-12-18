@@ -1,0 +1,176 @@
+{
+  "date": "2026-12-18",
+  "stories": [
+    {
+      "id": 4,
+      "category": "World",
+      "importance": 5,
+      "headline": "Ceasefire talks resume after a week of fighting along the border",
+      "summary": "Negotiators from both sides met again under international mediation after a week of clashes. Both governments say they want a lasting deal, but they still disagree on where troops should withdraw to.",
+      "sources": [
+        {"name": "Al Jazeera", "country": "Qatar", "url": "https://example.com/al-jazeera/ceasefire-talks"},
+        {"name": "BBC", "country": "UK", "url": "https://example.com/bbc/ceasefire-talks"},
+        {"name": "CGTN", "country": "China", "url": "https://example.com/cgtn/ceasefire-talks"},
+        {"name": "DW", "country": "Germany", "url": "https://example.com/dw/ceasefire-talks"},
+        {"name": "TRT World", "country": "Türkiye", "url": "https://example.com/trt-world/ceasefire-talks"},
+        {"name": "The Hindu", "country": "India", "url": "https://example.com/the-hindu/ceasefire-talks"}
+      ]
+    },
+    {
+      "id": 11,
+      "category": "World",
+      "importance": 4,
+      "headline": "Floods force thousands from their homes after record rainfall",
+      "summary": "Several days of heavy rain flooded towns along two major rivers. Aid groups are setting up shelters, and officials warn that more rain is expected this weekend.",
+      "sources": [
+        {"name": "Africanews", "country": "Africa (pan-African)", "url": "https://example.com/africanews/floods"},
+        {"name": "France 24", "country": "France", "url": "https://example.com/france-24/floods"},
+        {"name": "The Guardian", "country": "UK", "url": "https://example.com/the-guardian/floods"}
+      ]
+    },
+    {
+      "id": 17,
+      "category": "World",
+      "importance": 3,
+      "headline": "Regional leaders sign a trade and transport corridor agreement",
+      "summary": "The agreement links ports and railways across four countries. Supporters say it will cut shipping times; critics question how it will be paid for.",
+      "sources": [
+        {"name": "TRT World", "country": "Türkiye", "url": "https://example.com/trt-world/corridor"}
+      ]
+    },
+    {
+      "id": 2,
+      "category": "Business",
+      "importance": 5,
+      "headline": "Central bank holds interest rates steady and signals cuts next year",
+      "summary": "The bank kept its main rate unchanged for the third meeting in a row. It said inflation is slowing and that it may lower rates in the first half of next year.",
+      "sources": [
+        {"name": "NPR", "country": "USA", "url": "https://example.com/npr/rates"},
+        {"name": "The Guardian", "country": "UK", "url": "https://example.com/the-guardian/rates"},
+        {"name": "DW", "country": "Germany", "url": "https://example.com/dw/rates"},
+        {"name": "The Hindu", "country": "India", "url": "https://example.com/the-hindu/rates"}
+      ]
+    },
+    {
+      "id": 9,
+      "category": "Business",
+      "importance": 3,
+      "headline": "Oil prices rise after producers agree to extend output cuts",
+      "summary": "Major oil producers agreed to keep production limits in place for another six months. Prices rose on the news, and analysts expect fuel costs to stay high through the winter.",
+      "sources": [
+        {"name": "Al Jazeera", "country": "Qatar", "url": "https://example.com/al-jazeera/oil"},
+        {"name": "CGTN", "country": "China", "url": "https://example.com/cgtn/oil"}
+      ]
+    },
+    {
+      "id": 21,
+      "category": "Business",
+      "importance": 2,
+      "headline": "Mobile payments overtake cash in a survey of small businesses",
+      "summary": "A new survey found that most small shops now take more mobile payments than cash. Shop owners say lower fees and faster checkout are the main reasons.",
+      "sources": [
+        {"name": "Africanews", "country": "Africa (pan-African)", "url": "https://example.com/africanews/mobile-payments"}
+      ]
+    },
+    {
+      "id": 6,
+      "category": "Technology",
+      "importance": 4,
+      "headline": "New rules require tech companies to label AI-generated images and videos",
+      "summary": "Lawmakers approved rules that make large platforms label content made with AI. Companies will have one year to comply, and fines apply to those that do not.",
+      "sources": [
+        {"name": "France 24", "country": "France", "url": "https://example.com/france-24/ai-labels"},
+        {"name": "BBC", "country": "UK", "url": "https://example.com/bbc/ai-labels"},
+        {"name": "NPR", "country": "USA", "url": "https://example.com/npr/ai-labels"}
+      ]
+    },
+    {
+      "id": 14,
+      "category": "Technology",
+      "importance": 3,
+      "headline": "Chipmaker opens a large new factory as demand for AI hardware grows",
+      "summary": "The factory will produce advanced chips used in data centres. The company says it will create several thousand jobs once it reaches full production in two years.",
+      "sources": [
+        {"name": "CGTN", "country": "China", "url": "https://example.com/cgtn/chip-factory"},
+        {"name": "The Hindu", "country": "India", "url": "https://example.com/the-hindu/chip-factory"}
+      ]
+    },
+    {
+      "id": 23,
+      "category": "Technology",
+      "importance": 2,
+      "headline": "Undersea cable repair restores internet access to several islands",
+      "summary": "Repair crews fixed a damaged undersea cable after a two-week outage. Local businesses and schools had relied on slow satellite links while the cable was down.",
+      "sources": [
+        {"name": "DW", "country": "Germany", "url": "https://example.com/dw/undersea-cable"}
+      ]
+    },
+    {
+      "id": 5,
+      "category": "Science",
+      "importance": 4,
+      "headline": "Climate report finds this year is on track to be among the hottest on record",
+      "summary": "The annual report says global temperatures stayed well above the long-term average all year. Scientists link the heat to continued greenhouse gas emissions and a strong ocean warming cycle.",
+      "sources": [
+        {"name": "The Guardian", "country": "UK", "url": "https://example.com/the-guardian/climate-report"},
+        {"name": "Africanews", "country": "Africa (pan-African)", "url": "https://example.com/africanews/climate-report"},
+        {"name": "Al Jazeera", "country": "Qatar", "url": "https://example.com/al-jazeera/climate-report"},
+        {"name": "France 24", "country": "France", "url": "https://example.com/france-24/climate-report"}
+      ]
+    },
+    {
+      "id": 12,
+      "category": "Science",
+      "importance": 3,
+      "headline": "Space agency's probe sends back first close-up images of an asteroid",
+      "summary": "The probe reached the asteroid after a four-year journey. Scientists hope the images will help explain how the early solar system formed.",
+      "sources": [
+        {"name": "NPR", "country": "USA", "url": "https://example.com/npr/asteroid-probe"},
+        {"name": "CGTN", "country": "China", "url": "https://example.com/cgtn/asteroid-probe"}
+      ]
+    },
+    {
+      "id": 19,
+      "category": "Science",
+      "importance": 2,
+      "headline": "Researchers record a rare species of bird for the first time in decades",
+      "summary": "A team of researchers photographed the bird in a remote forest. It had not been seen by scientists for more than 40 years.",
+      "sources": [
+        {"name": "The Hindu", "country": "India", "url": "https://example.com/the-hindu/rare-bird"}
+      ]
+    },
+    {
+      "id": 7,
+      "category": "Health",
+      "importance": 4,
+      "headline": "Health agency launches a vaccination campaign as measles cases rise",
+      "summary": "Measles cases have risen sharply in several regions this year. The campaign aims to reach children who missed routine vaccinations.",
+      "sources": [
+        {"name": "Africanews", "country": "Africa (pan-African)", "url": "https://example.com/africanews/measles"},
+        {"name": "BBC", "country": "UK", "url": "https://example.com/bbc/measles"},
+        {"name": "TRT World", "country": "Türkiye", "url": "https://example.com/trt-world/measles"}
+      ]
+    },
+    {
+      "id": 15,
+      "category": "Health",
+      "importance": 3,
+      "headline": "Study links regular walking to lower risk of heart disease",
+      "summary": "A large study followed adults for ten years. Those who walked at least 30 minutes a day had a clearly lower risk of heart disease.",
+      "sources": [
+        {"name": "DW", "country": "Germany", "url": "https://example.com/dw/walking-study"},
+        {"name": "NPR", "country": "USA", "url": "https://example.com/npr/walking-study"}
+      ]
+    },
+    {
+      "id": 25,
+      "category": "Health",
+      "importance": 1,
+      "headline": "Hospitals report longer waiting times during the winter flu season",
+      "summary": "Emergency departments say waiting times have grown as flu cases rise. Officials advise people with mild symptoms to visit local clinics instead.",
+      "sources": [
+        {"name": "France 24", "country": "France", "url": "https://example.com/france-24/flu-waiting-times"}
+      ]
+    }
+  ]
+}

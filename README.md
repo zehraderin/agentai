@@ -23,14 +23,10 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Create a `.env` file in the project folder:
+Copy `.env.example` to `.env` and fill in your own values:
 
-```
-GEMINI_API_KEY=...          # required
-ACCESS_CODE=...             # required by the Streamlit app
-GMAIL_ADDRESS=...           # optional: to send emails
-GMAIL_APP_PASSWORD=...      # optional: a Gmail app password, not the normal password
-GEMINI_MODEL=gemini-3.5-flash-lite   # optional
+```bash
+cp .env.example .env
 ```
 
 ## Run

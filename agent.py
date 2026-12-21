@@ -15,10 +15,12 @@ Haberler günde bir kez çekilip data/news_TARİH.json'a, gruplama data/clusters
 
 import argparse
 import json
+import os
 import random
 import re
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
 from typing import Literal
@@ -499,6 +501,88 @@ def run(refresh: bool = False, on_log: Callable[[str], None] | None = None) -> d
     path = save_front_page(front_page)
     log(f"{len(front_page['stories'])} haber kaydedildi: {path} — süre {time.time() - started:.0f} sn")
     return front_page
+
+
+# ======================= Compare coverage =======================
+# Arayüzde "Compare perspectives" butonuna basılınca o anda çalışır: sadece o olay ve seçili kaynaklar için.
+# Sonucu arayüz önbelleğe alır (frontend.py, run_comparison).
+
+class SourceView(BaseModel):
+    source: str
+    view: str
+
+
+class Comparison(BaseModel):
+    views: list[SourceView]
+
+
+COMPARE_PROMPT = """You compare how international news outlets report the same event.
+Event: {headline}
+{summary}
+
+Below is each outlet's article (full text, or only its short RSS summary when the full text was unavailable).
+For EACH outlet write `view`: 2-3 sentences in English on how THIS outlet reports the event: what it
+emphasises, which facts, voices or context it includes or leaves out compared with the others, and any notable
+wording. Attribute to an outlet only what its own text says; use no outside knowledge. If outlets really report
+the event the same way, say so plainly; never invent a difference. If only a short summary was available,
+keep the view cautious and say it is based on a short summary.
+{single}
+Return exactly one item per outlet, with `source` spelled exactly as given.
+
+{articles}
+"""
+
+
+def _rss_summaries(day: str) -> dict[str, str]:
+    """O günün haberlerinden link -> RSS özeti (tam metin okunamazsa yedek olarak)."""
+    news_file = DATA_DIR / f"news_{day}.json"
+    if not news_file.exists():
+        return {}
+    return {a["link"]: a["title"] + ". " + a["summary"] for a in json.loads(news_file.read_text())}
+
+
+def compare(story_id: int, source_names: list[str]) -> dict:
+    """Seçili kaynakların bu olayı nasıl anlattığını karşılaştırır. Olayı yazmamış kaynaklar views'da yer almaz.
+    Çıktı: {"story_id": 3, "views": [{"source": "BBC", "view": "..."}, ...]}"""
+    front_page = json.loads(FRONT_PAGE_FILE.read_text())
+    story = next((s for s in front_page["stories"] if s["id"] == story_id), None)
+    if story is None:
+        raise ValueError(f"story_id {story_id} bugünün ön sayfasında yok")
+    chosen = [src for src in story["sources"] if src["name"] in source_names]
+    if not chosen:
+        return {"story_id": story_id, "views": []}
+    if not os.getenv("GEMINI_API_KEY"):  # Gemini() sys.exit yapar; arayüz bunu yakalayamaz
+        raise RuntimeError("GEMINI_API_KEY bulunamadı (.env).")
+
+    # Tam metinler paralel okunur (arayüz en fazla ~30 sn bekletmek istiyor)
+    with ThreadPoolExecutor(max_workers=len(chosen)) as pool:
+        texts = list(pool.map(lambda src: fetch_full_text(src["url"])[0], chosen))
+    rss = _rss_summaries(front_page["date"])
+    blocks = []
+    for src, text in zip(chosen, texts):
+        kind, body = ("FULL TEXT", text) if text else ("SHORT RSS SUMMARY ONLY", rss.get(src["url"], "(nothing available)"))
+        blocks.append(f"=== source: {src['name']} | country: {src['country']} | {kind} ===\n{body}")
+
+    names = [src["name"] for src in chosen]
+    prompt = COMPARE_PROMPT.format(
+        headline=story["headline"], summary=story["summary"], articles="\n\n".join(blocks),
+        single="Only one outlet is given: describe how it frames the event, without comparing." if len(chosen) == 1 else "")
+    config = types.GenerateContentConfig(response_mime_type="application/json", response_schema=Comparison,
+                                         temperature=0.2)
+    views: dict[str, str] = {}
+    llm = Gemini()
+    for _ in range(2):  # eksik kaynak kalırsa bir kez daha dene
+        parsed = llm.generate(prompt, config).parsed
+        for v in (parsed.views if parsed else []):
+            # Model bazen adı ülkesiyle yazıyor ("BBC (UK)"): parantezli kısmı at
+            name = re.sub(r"\s*\(.*\)$", "", v.source.strip())
+            if name in names and v.view.strip():
+                views.setdefault(name, v.view.strip())
+        if len(views) == len(names):
+            break
+    if not views:
+        raise RuntimeError("Gemini karşılaştırma döndürmedi")
+    return {"story_id": story_id, "views": [{"source": n, "view": views[n]} for n in names if n in views]}
 
 
 if __name__ == "__main__":

@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 from html import escape
 from urllib.parse import urlparse
@@ -39,16 +40,39 @@ def web_url(value):
     except ValueError:
         return ""
 
-# Mevcut JSON ile geriye uyumlu veri okuma
+# Günün JSON'u: önce agent'ın ürettiği dosya aranır, yoksa örnek veriye düşülür.
+# Zehra dosya adını/konumunu kesinleştirince sadece aşağıdaki liste güncellenir.
+ROOT = Path(__file__).parent
+REAL_FILES = [os.getenv('FRONT_PAGE_FILE', ''), 'front_page.json', 'output/front_page.json', 'data/front_page.json']
+REQUIRED = ('id', 'category', 'importance', 'headline', 'summary', 'sources')
+
+def valid_story(story):
+    """Sözleşmeye uymayan haber arayüzü bozmasın diye atlanır."""
+    try:
+        return (all(key in story for key in REQUIRED) and story['category'] in CATEGORIES
+                and isinstance(story['sources'], list)
+                and all({'name', 'country', 'url'} <= set(src) for src in story['sources']))
+    except TypeError:
+        return False
+
+CATEGORIES = ['World', 'Business', 'Technology', 'Science', 'Health']
+real_file = next((ROOT / name for name in REAL_FILES if name and (ROOT / name).is_file()), None)
+is_demo = real_file is None
 try:
-    data = json.loads((Path(__file__).parent / 'sample_front_page.json').read_text(encoding='utf-8'))
-    stories = data['stories']
-except (OSError, ValueError, KeyError):
-    st.error('The daily briefing could not be loaded.')
+    data = json.loads((real_file or ROOT / 'sample_front_page.json').read_text(encoding='utf-8'))
+    all_stories = data['stories']
+    stories = [s for s in all_stories if valid_story(s)]
+    data['date']
+except (OSError, ValueError, KeyError, TypeError):
+    st.error('The daily briefing could not be loaded. Please try again later.')
     st.stop()
+if not stories:
+    st.error('Today\'s briefing is empty or in an unexpected format.')
+    st.stop()
+skipped = len(all_stories) - len(stories)
 
 # Kullanıcı tercihleri oturum boyunca saklanır
-categories = ['World', 'Business', 'Technology', 'Science', 'Health']
+categories = CATEGORIES
 source_countries = {source['name']: source['country'] for story in stories for source in story['sources']}
 source_names = sorted(source_countries)
 if 'preferred_categories' not in st.session_state:
@@ -181,14 +205,15 @@ def compare_dialog(story):
                 url = web_url(source.get('url'))
                 if url:
                     st.link_button('Open source article ↗', url)
-        st.caption('Source links in the sample edition are demonstration links.')
+        if is_demo:
+            st.caption('Source links in the sample edition are demonstration links.')
     if st.button('Back to briefing', key='close_comparison'):
         st.rerun()
 
 brand, customize, account = st.columns([7, 1.3, 1.3], vertical_alignment='center')
 with brand:
     st.markdown('<div class="kicker">NEWS WITHOUT BORDERS</div><div class="brand">GLOBAL BRIEF.</div>', unsafe_allow_html=True)
-    st.caption(f"Daily edition · {data['date']} · Demo news data")
+    st.caption(f"Daily edition · {data['date']}" + (' · Demo news data' if is_demo else ''))
 with customize:
     if st.button('Customize', use_container_width=True):
         customize_dialog()
@@ -204,7 +229,9 @@ if st.session_state.pop('prefs_error', False):
 st.divider()
 visible_categories = [c for c in categories if c in st.session_state.preferred_categories]
 selected = st.segmented_control('Category', ['Top Stories'] + visible_categories, default='Top Stories', key='category_navigation', label_visibility='collapsed') or 'Top Stories'
-preview = st.toggle('Show illustrative demo photos', value=True)
+preview = st.toggle('Show illustrative demo photos', value=True) if is_demo else False
+if skipped:
+    st.caption(f'{skipped} stories were skipped because their data was incomplete.')
 filtered = sorted([s for s in stories if s['category'] in visible_categories and (selected == 'Top Stories' or s['category'] == selected)], key=lambda s: s['importance'], reverse=True)
 st.header("Today's briefing" if selected == 'Top Stories' else selected)
 st.caption(f"{len(filtered)} stories · {len(st.session_state.preferred_sources)} preferred sources")

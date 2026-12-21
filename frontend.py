@@ -3,6 +3,7 @@ from pathlib import Path
 from html import escape
 from urllib.parse import urlparse
 import streamlit as st
+import auth
 
 st.set_page_config(page_title="The Global Brief", layout="wide")
 st.markdown('''<style>
@@ -55,6 +56,80 @@ if 'preferred_categories' not in st.session_state:
 if 'preferred_sources' not in st.session_state:
     st.session_state.preferred_sources = source_names.copy()
 
+# Giriş yapılmışsa kayıtlı tercihler oturum başına bir kez yüklenir
+def apply_saved_preferences():
+    user = auth.current_user()
+    if not user or st.session_state.get('prefs_loaded_for') == user['id']:
+        return
+    st.session_state.prefs_loaded_for = user['id']
+    try:
+        saved = auth.load_preferences()
+    except Exception:
+        st.session_state.prefs_error = True
+        return
+    if saved:
+        # Bugünün verisinde olmayan eski seçimleri ele
+        cats = [c for c in saved['categories'] if c in categories]
+        srcs = [s for s in saved['sources'] if s in source_names]
+        if cats and srcs:
+            st.session_state.preferred_categories = cats
+            st.session_state.preferred_sources = srcs
+
+apply_saved_preferences()
+
+def persist_preferences(reset=False):
+    """Giriş yapılmışsa tercihleri Supabase'e kaydeder; hata olursa kullanıcıya bildirir."""
+    if not auth.current_user():
+        return
+    try:
+        if reset:
+            auth.delete_preferences()
+        else:
+            auth.save_preferences(st.session_state.preferred_categories, st.session_state.preferred_sources)
+    except Exception:
+        st.session_state.prefs_error = True
+
+@st.dialog('Account')
+def account_dialog():
+    user = auth.current_user()
+    if user:
+        st.write(f"Signed in as **{user['email']}**")
+        st.caption('Your categories and sources are saved to your account.')
+        if st.button('Log out', use_container_width=True):
+            auth.sign_out()
+            st.session_state.pop('prefs_loaded_for', None)
+            st.session_state.preferred_categories = categories.copy()
+            st.session_state.preferred_sources = source_names.copy()
+            st.session_state.pop('category_navigation', None)
+            st.rerun()
+        return
+    login_tab, signup_tab = st.tabs(['Log in', 'Sign up'])
+    with login_tab:
+        with st.form('login_form'):
+            email = st.text_input('Email')
+            password = st.text_input('Password', type='password')
+            if st.form_submit_button('Log in', use_container_width=True):
+                try:
+                    auth.sign_in(email.strip(), password)
+                    st.rerun()
+                except Exception:
+                    st.error('Could not log in. Check your email and password.')
+    with signup_tab:
+        with st.form('signup_form'):
+            email = st.text_input('Email', key='signup_email')
+            password = st.text_input('Password (at least 6 characters)', type='password', key='signup_password')
+            if st.form_submit_button('Create account', use_container_width=True):
+                if not email.strip() or len(password) < 6:
+                    st.warning('Enter an email and a password of at least 6 characters.')
+                else:
+                    try:
+                        if auth.sign_up(email.strip(), password) == 'signed_in':
+                            st.rerun()
+                        else:
+                            st.success('Account created. Check your email to confirm it, then log in.')
+                    except Exception:
+                        st.error('Could not create the account. This email may already be registered.')
+
 @st.dialog('Customize your briefing', width='large')
 def customize_dialog():
     st.caption('Your interests. Your sources. Your perspective.')
@@ -71,6 +146,7 @@ def customize_dialog():
         st.session_state.preferred_categories = categories.copy()
         st.session_state.preferred_sources = source_names.copy()
         st.session_state.pop('category_navigation', None)
+        persist_preferences(reset=True)
         st.rerun()
     if submitted:
         if not chosen_categories or not chosen_sources:
@@ -79,6 +155,7 @@ def customize_dialog():
             st.session_state.preferred_categories = chosen_categories
             st.session_state.preferred_sources = chosen_sources
             st.session_state.pop('category_navigation', None)
+            persist_preferences()
             st.rerun()
 
 @st.dialog('Compare perspectives', width='large')
@@ -116,8 +193,14 @@ with customize:
     if st.button('Customize', use_container_width=True):
         customize_dialog()
 with account:
-    if st.button('Account', use_container_width=True):
-        st.info('Account access is coming soon.')
+    user = auth.current_user()
+    if st.button('Account' if not user else 'Signed in', use_container_width=True):
+        if auth.auth_enabled():
+            account_dialog()
+        else:
+            st.info('Accounts are not configured. Preferences are kept for this session only.')
+if st.session_state.pop('prefs_error', False):
+    st.warning('Your preferences could not be synced with your account. They still work for this session.')
 st.divider()
 visible_categories = [c for c in categories if c in st.session_state.preferred_categories]
 selected = st.segmented_control('Category', ['Top Stories'] + visible_categories, default='Top Stories', key='category_navigation', label_visibility='collapsed') or 'Top Stories'

@@ -1,17 +1,18 @@
-# Daily News Briefing
+# Global Brief
 
-A news agent built with Gemini. It reads today's articles from international news sources, groups the articles that report on the same event, and writes a short English briefing that compares how each source covers the main events.
+A news app with a Gemini editor agent. Every morning the agent reads the day's articles from ten international news sources, groups the articles that report on the same event, and builds a front page: a headline, a short summary, a category and an importance score for each of the day's 30–40 stories, with links to every source that covered it.
 
-The user picks 4 sources in a Streamlit app. The briefing is shown on the page and can be sent by email. Users can also subscribe to get a briefing every morning.
+In the app, readers browse the day's stories by category (World, Business, Technology, Science, Health). "Compare perspectives" shows how each of the reader's chosen sources reports a story.
 
 ## How it works
 
-1. **Fetch** ([fetch_news.py](fetch_news.py)): collects the last 24 hours of articles from the sources in [sources.py](sources.py) (RSS feeds and one sitemap).
-2. **Group** ([clustering.py](clustering.py)): one Gemini call groups the articles that report on the same event.
-3. **Editor agent** ([agent.py](agent.py)): a tool-using Gemini agent picks the main events, fixes grouping mistakes, reads the full articles and compares the sources. It submits its draft with `submit_digest`. If the draft breaks a rule, the agent gets a list of errors and fixes them.
-4. **Output** ([email_format.py](email_format.py), [send_email.py](send_email.py)): the briefing is rendered as HTML and plain text and sent with Gmail.
+1. **Fetch** ([fetch_news.py](fetch_news.py)): collects the last 24 hours of articles and their images from the feeds in [sources.py](sources.py) (RSS feeds per category, and one sitemap).
+2. **Group** ([clustering.py](clustering.py)): one Gemini call groups the articles that report on the same event. The same number of articles is sent from every source, so no single outlet dominates.
+3. **Editor agent** ([agent.py](agent.py)): a tool-using Gemini agent fixes grouping mistakes, finds missed coverage, picks the day's stories and writes the headline, summary, category and importance of each. It submits the front page with `submit_front_page`. If it breaks a rule (number of stories, categories, 2–3 sentence summaries, importance 4–5 needs sources from at least two countries…), the agent gets a list of errors and fixes them.
+4. **Front page** (`output/front_page.json`): checked against the JSON format the app expects, then written. Sources and links on each card come from the grouping, not from the model.
+5. **Compare** (`compare()` in [agent.py](agent.py)): runs only when a reader asks. It reads the full text of the chosen sources' articles and asks Gemini how each one reports the event.
 
-[daily.py](daily.py) sends the morning briefing to subscribers. Subscribers are stored in a local `subscribers.json` file ([subscribers.py](subscribers.py)).
+[daily.py](daily.py) runs steps 1–4 and removes files older than 7 days.
 
 ## Setup
 
@@ -31,10 +32,11 @@ cp .env.example .env
 
 ## Run
 
+Run these from the project folder:
+
 ```bash
-streamlit run app.py                               # the app
-python agent.py --sources "BBC,Al Jazeera,TRT World,CGTN"   # one briefing from the command line
-python daily.py --dry-run                          # morning run without sending emails
+python daily.py              # build today's front page (usually 2–5 minutes)
+streamlit run frontend.py    # the app
 ```
 
-A briefing usually takes 1–4 minutes. Fetched news is cached in `data/` for the day, and briefings and agent logs are written to `output/`.
+Without `output/front_page.json` the app shows the demo data in [sample_front_page.json](sample_front_page.json). Fetched news and the grouping are cached in `data/` for the day; `python daily.py --refresh` fetches the news again. The agent log is written to `output/`.

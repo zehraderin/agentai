@@ -1,3 +1,4 @@
+import importlib
 import json
 import os
 from pathlib import Path
@@ -182,6 +183,25 @@ def customize_dialog():
             persist_preferences()
             st.rerun()
 
+# Karşılaştırma fonksiyonu Zehra'nın tarafında: compare(story_id, kaynak listesi) -> {"story_id", "views": [{"source", "view"}]}
+# Modül ve fonksiyon adı kesinleşince sadece bu iki satır değişir.
+COMPARE_MODULE = os.getenv('COMPARE_MODULE', 'agent')
+COMPARE_FUNC = 'compare'
+
+def compare_function():
+    """Karşılaştırma fonksiyonunu döndürür; henüz yazılmamışsa ya da yüklenemiyorsa None."""
+    try:
+        return getattr(importlib.import_module(COMPARE_MODULE), COMPARE_FUNC, None)
+    except Exception:
+        return None
+
+@st.cache_data(show_spinner=False, max_entries=200)
+def run_comparison(story_id, source_names):
+    """Sonuç kaynak listesine göre önbelleğe alınır (aynı haber + aynı kaynaklar tekrar çalışmaz). Hata önbelleğe girmez."""
+    result = compare_function()(story_id, list(source_names))
+    views = {v['source']: v['view'] for v in result['views'] if v.get('view')}
+    return views
+
 @st.dialog('Compare perspectives', width='large')
 def compare_dialog(story):
     st.caption(f"{story['category'].upper()} · MEDIA COMPARISON")
@@ -193,7 +213,19 @@ def compare_dialog(story):
         st.warning('None of your preferred sources cover this story. Change your preferences in Customize.')
     else:
         st.caption(f'{len(eligible)} selected sources covering this story')
-        st.info('Demo comparison screen. AI analysis is not connected yet. No editorial conclusions have been generated.')
+        views, failed = None, False
+        if compare_function() is None:
+            st.info('Demo comparison screen. AI analysis is not connected yet. No editorial conclusions have been generated.')
+        else:
+            try:
+                with st.spinner('Comparing coverage. This can take up to 30 seconds...'):
+                    views = run_comparison(story['id'], tuple(sorted(source['name'] for source in eligible)))
+            except Exception:
+                failed = True
+                st.error('The comparison could not be generated right now. Please try again.')
+                st.button('Try again', key='retry_comparison')
+            else:
+                st.caption('AI-generated comparison based on the full text of each article.')
         if len(eligible) == 1:
             st.caption('Only one preferred source covers this story. Select more sources to compare coverage.')
         for source in eligible:
@@ -201,7 +233,12 @@ def compare_dialog(story):
                 st.markdown(f'<div class="kicker">{escape(source["country"])}</div>', unsafe_allow_html=True)
                 st.subheader(source['name'])
                 st.caption('EDITORIAL PERSPECTIVE')
-                st.write('Analysis pending agent integration.')
+                if views is not None:
+                    st.write(views.get(source['name']) or 'No analysis was returned for this source.')
+                elif failed:
+                    st.write('Analysis unavailable.')
+                else:
+                    st.write('Analysis pending agent integration.')
                 url = web_url(source.get('url'))
                 if url:
                     st.link_button('Open source article ↗', url)

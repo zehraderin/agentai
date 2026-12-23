@@ -40,3 +40,38 @@ streamlit run frontend.py    # the app
 ```
 
 Without `output/front_page.json` the app shows the demo data in [sample_front_page.json](sample_front_page.json). Fetched news and the grouping are cached in `data/` for the day; `python daily.py --refresh` fetches the news again. The agent log is written to `output/`.
+
+## Accounts (optional)
+
+The news frontend ([frontend.py](frontend.py)) works without an account: categories and sources are kept for the current session. With Supabase configured, users can sign up, log in, and their preferences are saved to their account ([auth.py](auth.py)).
+
+1. Create a free project at [supabase.com](https://supabase.com).
+2. In Authentication > Sign In / Providers > User Signups, turn off **Confirm email** (otherwise every new user must confirm by email first).
+3. In the SQL Editor, run:
+
+```sql
+create table user_preferences (
+  user_id uuid primary key references auth.users on delete cascade,
+  categories text[] not null,
+  sources text[] not null
+);
+alter table user_preferences enable row level security;
+create policy "own row" on user_preferences
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+grant select, insert, update, delete on public.user_preferences to authenticated;
+```
+
+4. In Project Settings > API Keys, copy the Project URL and the **publishable** key (never the secret key) into `.env`:
+
+```
+SUPABASE_URL=https://your-project-id.supabase.co
+SUPABASE_ANON_KEY=sb_publishable_...
+```
+
+5. Run the frontend:
+
+```bash
+streamlit run frontend.py
+```
+
+If the two Supabase values are missing, the Account button shows that accounts are not configured and the app keeps working without login.

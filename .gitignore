@@ -7,3 +7,4 @@ subscribers.json
 subscribers.tmp
 .DS_Store
 Proje_Aciklamasi.docx
+.venv/

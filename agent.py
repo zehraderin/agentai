@@ -101,6 +101,7 @@ class Newsroom:
         self.next_id = len(clusters)
         self.result: dict | None = None
         self.category_warned = False  # eksik kategori uyarısı sadece bir kez verilir
+        self.seen: set[int] = set()   # RSS özeti (get_event_articles) ya da tam metni agent'a gösterilen haberler
 
     # ---- yardımcılar ----
     def _sources(self, ev: Cluster) -> list[str]:
@@ -136,6 +137,7 @@ class Newsroom:
         ev = self.events.get(event_id)
         if ev is None:
             return {"error": f"event_id {event_id} does not exist"}
+        self.seen.update(ev.article_ids)
         return {"event": ev.event, "articles": [
             {"article_id": i, "source": self.articles[i]["source"], "country": self.articles[i]["country"],
              "title": self.articles[i]["title"], "summary": self.articles[i]["summary"],
@@ -149,6 +151,7 @@ class Newsroom:
         text, error = fetch_full_text(a["link"])
         if error:
             return {"error": error}
+        self.seen.add(article_id)
         return {"source": a["source"], "title": a["title"], "text": text}
 
     def search_articles(self, query: str) -> list[dict]:
@@ -224,6 +227,11 @@ class Newsroom:
             seen.add(s.event_id)
             if not 1 <= s.importance <= 5:
                 errors.append(f"'{s.headline}': importance {s.importance}; must be 1-5.")
+            # Özet başlıklardan uydurulmasın: olaydaki her haberin RSS özeti (ya da tam metni) görülmüş olmalı
+            unseen = [i for i in ev.article_ids if i not in self.seen]
+            if unseen:
+                errors.append(f"'{s.headline}': call get_event_articles({s.event_id}) and base the headline and summary "
+                              f"on the RSS summaries; summaries not seen yet for article_ids {unseen}.")
             countries = len(self._countries(ev))
             if s.importance >= HIGH_IMPORTANCE and countries < MIN_COUNTRIES_FOR_HIGH:
                 errors.append(f"'{s.headline}': importance {s.importance} but covered by sources from only "
@@ -288,7 +296,7 @@ TOOLS = [
      "automatic grouping.",
      {"type": "object", "properties": {}}),
     ("get_event_articles", "Returns the titles and RSS summaries of the articles in an event, and whether each "
-     "article has an image.",
+     "article has an image. Required for every story before submitting (submit_front_page checks this).",
      {"type": "object", "properties": {"event_id": {"type": "integer"}}, "required": ["event_id"]}),
     ("read_full_article", "Reads the full text of an article (up to 4000 characters). Optional: use it only when "
      "the RSS summaries are not enough to write a correct summary.",
@@ -326,8 +334,9 @@ You have tools. Decide yourself how to use them, but these steps are REQUIRED:
 3. Pick {STORIES_MIN}-{STORIES_MAX} events for the front page. Skip trivial, lifestyle, sports and opinion items.
    Every category should have several stories (aim for at least 2 each outside World) if today's news allows
    it. If a category has too few events, use search_articles with topic words and create_event.
-4. For each story write: category, importance (1-5), headline and summary. Use get_event_articles to see
-   the RSS summaries; read_full_article is optional. Optionally set image_article_id to an article of the
+4. For EACH story, call get_event_articles first (submit_front_page rejects stories whose RSS summaries you
+   have not seen; you can call it for several events in one step). Then write: category, importance (1-5),
+   headline and summary, based on those summaries; read_full_article is optional. Optionally set image_article_id to an article of the
    event with has_image=true (otherwise one is chosen automatically).
 5. Submit with submit_front_page, then fix whatever the validator rejects.
 

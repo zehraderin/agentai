@@ -35,7 +35,8 @@ def clean_text(raw: str) -> str:
     return re.sub(r"\s+", " ", html.unescape(text)).strip()
 
 
-def make_article(source: dict, title: str, summary: str, link: str, published: float) -> dict:
+def make_article(source: dict, title: str, summary: str, link: str, published: float,
+                 image: str = "") -> dict:
     return {
         "source": source["name"],
         "country": source["country"],
@@ -44,6 +45,7 @@ def make_article(source: dict, title: str, summary: str, link: str, published: f
         "summary": clean_text(summary)[:600],
         "link": link,
         "published": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(published)),
+        "image": image,  # haberin görseli; feed'de yoksa ""
     }
 
 
@@ -53,28 +55,52 @@ def http_get(url: str) -> bytes:
     return resp.content
 
 
+def rss_image(entry) -> str:
+    """RSS haberinin görseli. Kaynaklar farklı alan kullanıyor: media:content (Guardian, CGTN, The Hindu),
+    media:thumbnail (BBC, France 24) ya da enclosure (Africanews). Birden fazlaysa en genişi alınır."""
+    candidates = [*(entry.get("media_content") or []), *(entry.get("media_thumbnail") or [])]
+    candidates += [{"url": l.get("href")} for l in entry.get("links", [])
+                   if l.get("rel") == "enclosure" and l.get("type", "").startswith("image")]
+    candidates = [c for c in candidates if c.get("url") and c.get("medium", "image") == "image"]
+    if not candidates:
+        return ""
+    url = max(candidates, key=lambda c: int(c.get("width") or 0))["url"]
+    # BBC feed'de sadece 240 piksellik küçük resim var; aynı adresin geniş hali de mevcut
+    return url.replace("/ace/standard/240/", "/ace/standard/976/")
+
+
 def fetch_rss(source: dict, cutoff: float) -> list[dict]:
-    feed = feedparser.parse(http_get(source["url"]))
-    if not feed.entries:
-        raise ValueError("feed boş")
-    articles = []
-    for entry in feed.entries:
-        parsed = entry.get("published_parsed") or entry.get("updated_parsed")
-        if not parsed or not entry.get("title") or not entry.get("link"):
-            continue  # tarihi olmayan haberi güncel kabul etmiyoruz
-        published = calendar.timegm(parsed)  # feedparser UTC verir
-        if published >= cutoff:
-            articles.append(make_article(source, entry.title, entry.get("summary", ""),
-                                         entry.link, published))
+    """Kaynağın tüm feed'lerini okur. Bir feed bozuksa diğerleri yine okunur; hepsi bozuksa hata verir."""
+    articles, errors = [], []
+    for url in source["feeds"]:
+        try:
+            feed = feedparser.parse(http_get(url))
+            if not feed.entries:
+                raise ValueError("feed boş")
+        except Exception as e:
+            errors.append(f"{url}: {type(e).__name__}: {e}")
+            continue
+        for entry in feed.entries:
+            parsed = entry.get("published_parsed") or entry.get("updated_parsed")
+            if not parsed or not entry.get("title") or not entry.get("link"):
+                continue  # tarihi olmayan haberi güncel kabul etmiyoruz
+            published = calendar.timegm(parsed)  # feedparser UTC verir
+            if published >= cutoff:
+                articles.append(make_article(source, entry.title, entry.get("summary", ""),
+                                             entry.link, published, rss_image(entry)))
+    if len(errors) == len(source["feeds"]):
+        raise ValueError("; ".join(errors))
+    for err in errors:
+        print(f"  ⚠ {source['name']}: {err}")
     return articles
 
 
 def fetch_sitemap(source: dict, cutoff: float) -> list[dict]:
     """RSS'i olmayan siteler (ör. TRT World) için: sitemap index'teki en yeni
     iki aylık sitemap'i okur (ay başında bir önceki ayın son günü de gelsin diye).
-    Başlık ve özet <image:title> / <image:caption> alanlarından alınır;
+    Başlık, özet ve görsel <image:title> / <image:caption> / <image:loc> alanlarından alınır;
     tarih olarak <lastmod> (son güncelleme) kullanılır."""
-    index = ET.fromstring(http_get(source["url"]))
+    index = ET.fromstring(http_get(source["feeds"][0]))
     sitemap_urls = [loc.text for loc in index.findall("sm:sitemap/sm:loc", SITEMAP_NS)][:2]
 
     articles = []
@@ -89,7 +115,8 @@ def fetch_sitemap(source: dict, cutoff: float) -> list[dict]:
             published = datetime.fromisoformat(lastmod.replace("Z", "+00:00")).timestamp()
             if published >= cutoff:
                 summary = url.findtext("image:image/image:caption", default="", namespaces=SITEMAP_NS)
-                articles.append(make_article(source, title, summary, link, published))
+                image = url.findtext("image:image/image:loc", default="", namespaces=SITEMAP_NS)
+                articles.append(make_article(source, title, summary, link, published, image))
     return articles
 
 
